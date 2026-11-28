@@ -5,7 +5,12 @@ from werkzeug.exceptions import HTTPException
 
 from .commands import seed
 from .config import load_config
+from .controllers.auth_controller import auth_controller
+from .controllers.frente_controller import frente_controller
+from .controllers.material_controller import material_controller
+from .controllers.proveedor_controller import proveedor_controller
 from .extensions import cors, db, jwt, migrate
+from .utils.api import ErrorApi
 
 
 def create_app():
@@ -20,10 +25,22 @@ def create_app():
     migrate.init_app(app, db, directory=str(migrations_dir), compare_server_default=True)
     app.cli.add_command(seed)
 
+    app.register_blueprint(auth_controller)
+    app.register_blueprint(frente_controller)
+    app.register_blueprint(material_controller)
+    app.register_blueprint(proveedor_controller)
+
+    @app.errorhandler(ErrorApi)
+    def responder_error_api(error):
+        return error.respuesta, error.estado
+
     @app.errorhandler(HTTPException)
     def responder_error(error):
         response = error.get_response()
-        response.set_data(app.json.dumps({"error": error.description}))
+        response.set_data(app.json.dumps({
+            "error": error.description,
+            "codigo": f"HTTP_{error.code}",
+        }))
         response.mimetype = "application/json"
         return response
 

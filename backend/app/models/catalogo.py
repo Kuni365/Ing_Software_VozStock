@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Identity, Numeric, String
+from sqlalchemy import CheckConstraint, ForeignKey, Identity, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -32,7 +32,12 @@ class Material(db.Model):
 
 class ConversionUnidad(db.Model):
     __tablename__ = "conversion_unidad"
-    __table_args__ = (CheckConstraint("factor > 0", name="ck_conversion_unidad_factor"),)
+    __table_args__ = (
+        CheckConstraint("factor > 0", name="ck_conversion_unidad_factor"),
+        UniqueConstraint(
+            "id_material", "id_unidad_origen", name="uq_conversion_unidad_material_origen"
+        ),
+    )
 
     id_conversion: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     id_material: Mapped[int | None] = mapped_column(
@@ -42,3 +47,6 @@ class ConversionUnidad(db.Model):
         ForeignKey("unidad_medida.id_unidad", ondelete="RESTRICT")
     )
     factor: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+
+    def convertir(self, cantidad: Decimal) -> Decimal:
+        return cantidad * self.factor

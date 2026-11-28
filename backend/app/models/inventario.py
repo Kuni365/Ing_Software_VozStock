@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Identity, Numeric, String
-from sqlalchemy import false, func
+from sqlalchemy import false, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -42,6 +42,7 @@ class FrenteObra(db.Model):
 
     id_frente: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     nombre: Mapped[str] = mapped_column(String(100))
+    activo: Mapped[bool] = mapped_column(server_default=true())
 
 
 class Movimiento(db.Model):
