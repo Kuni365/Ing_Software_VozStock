@@ -144,7 +144,10 @@ class MovimientoService:
         stock.disminuir(movimiento.cantidad_base.quantize(CENTESIMA))
         return salida, stock, self._datos_salida(salida, frente)
 
-    def registrar(self, tipo, id_usuario, id_material, id_almacen, id_unidad, cantidad, **datos):
+    def registrar(
+        self, tipo, id_usuario, id_material, id_almacen, id_unidad, cantidad,
+        *, fecha_hora=None, **datos,
+    ):
         if cantidad <= 0:
             raise ErrorApi("La cantidad debe ser mayor que cero.", 400, "CANTIDAD_INVALIDA")
 
@@ -159,6 +162,8 @@ class MovimientoService:
                 cantidad=cantidad, cantidad_base=cantidad_base,
                 unidad=self._guardar_unidad(unidad),
             )
+            if fecha_hora is not None:
+                movimiento.fecha_hora = fecha_hora.astimezone(timezone.utc).replace(tzinfo=None)
             if tipo == "INGRESO":
                 detalle, stock, datos_detalle = self._registrar_ingreso(movimiento, **datos)
             else:

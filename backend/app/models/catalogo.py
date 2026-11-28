@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Identity, Numeric, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Identity, Index, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -15,6 +15,7 @@ class UnidadMedida(db.Model):
 
 class Material(db.Model):
     __tablename__ = "material"
+    __table_args__ = (Index("ix_material_categoria", "categoria"),)
 
     id_material: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     sku: Mapped[str] = mapped_column(String(30), unique=True)

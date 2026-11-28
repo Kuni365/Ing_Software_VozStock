@@ -6,6 +6,8 @@ const CLAVE_SESION = 'vozstock.sesion'
 
 export const ADMIN = 'ADMINISTRADOR'
 export const ALMACENERO = 'ALMACENERO'
+export const INGENIERO = 'INGENIERO_RESIDENTE'
+export const GERENCIA = 'GERENCIA'
 
 export function AuthProvider({ children }) {
   const [sesion, setSesion] = useState(() => {

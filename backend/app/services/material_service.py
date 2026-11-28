@@ -4,6 +4,7 @@ from ..models import Almacen, Material, Stock, UnidadMedida
 from ..repositories import catalogo_repository as repo
 from ..repositories.persistencia import agregar, asignar_id, escritura, obtener
 from ..utils.api import ErrorApi
+from .kardex_service import KardexService
 
 
 def buscar_material(id_material, *, bloquear=False):
@@ -88,5 +89,5 @@ class MaterialService:
                 setattr(material, campo, valor)
         return material
 
-    def consultar_kardex(self, id_material):
-        raise NotImplementedError("El kardex se implementará en el Sprint 4.")
+    def consultar_kardex(self, id_material, almacen=None, desde=None, hasta=None):
+        return KardexService().consultar(buscar_material(id_material), almacen, desde, hasta)

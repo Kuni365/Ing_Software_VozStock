@@ -16,8 +16,8 @@ export function conFiltros(ruta, filtros) {
   return consulta ? `${ruta}?${consulta}` : ruta
 }
 
-export async function solicitar(ruta, { token, metodo = 'GET', datos, signal } = {}) {
-  const headers = { Accept: 'application/json' }
+export async function solicitar(ruta, { token, metodo = 'GET', datos, signal, archivo = false } = {}) {
+  const headers = { Accept: archivo ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
   if (datos !== undefined) headers['Content-Type'] = 'application/json'
 
@@ -35,6 +35,7 @@ export async function solicitar(ruta, { token, metodo = 'GET', datos, signal } =
   }
 
   if (respuesta.status === 204) return null
+  if (archivo && respuesta.ok) return respuesta.blob()
   const contenido = respuesta.headers.get('content-type') || ''
   const cuerpo = contenido.includes('application/json') ? await respuesta.json() : null
   if (!respuesta.ok) throw new ErrorApi(respuesta.status, cuerpo)
