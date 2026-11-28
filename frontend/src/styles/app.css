@@ -83,3 +83,15 @@ tr:last-child td { border-bottom: 0; }
   input:not([type="checkbox"]), select { font-size: 1rem; }
   th, td { padding-inline: 0.4rem; }
 }
+
+.panel-movimiento { max-width: 41rem; }
+.formulario-movimiento input:not([type="checkbox"]),
+.formulario-movimiento select,
+.formulario-movimiento button { min-height: 48px; }
+.formulario-movimiento .mensaje button { margin-top: 0.55rem; }
+.resumen-movimiento { display: grid; gap: 0.3rem; padding: 0.8rem 0.9rem; border-radius: 0.4rem; background: #eaf1f5; }
+.detalle-movimiento { display: grid; gap: 0.75rem; }
+.detalle-movimiento div { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 1fr); gap: 0.65rem; }
+.detalle-movimiento dt { color: var(--secundario); }
+.detalle-movimiento dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.enlace-movimiento { display: inline-flex; align-items: center; min-height: 48px; font-weight: 650; color: var(--principal); }

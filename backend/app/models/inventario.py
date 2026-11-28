@@ -1,9 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Identity, Numeric, String
+from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Identity, Index, Numeric, String
 from sqlalchemy import false, func, true
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
 
@@ -27,6 +27,13 @@ class Stock(db.Model):
     )
     cantidad: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     costo_unitario: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+
+
+    def aumentar(self, cantidad: Decimal):
+        self.cantidad += cantidad
+
+    def disminuir(self, cantidad: Decimal):
+        self.cantidad -= cantidad
 
 
 class Proveedor(db.Model):
@@ -56,6 +63,7 @@ class Movimiento(db.Model):
     tipo: Mapped[str] = mapped_column(String(10))
     fecha_hora: Mapped[datetime] = mapped_column(DateTime(), server_default=func.now())
     cantidad: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    cantidad_base: Mapped[Decimal] = mapped_column(Numeric(12, 4))
     unidad: Mapped[str] = mapped_column(String(20))
     anulado: Mapped[bool] = mapped_column(server_default=false())
     id_material: Mapped[int | None] = mapped_column(
@@ -68,9 +76,20 @@ class Movimiento(db.Model):
         ForeignKey("usuario.id_usuario", ondelete="RESTRICT")
     )
 
+    @classmethod
+    def registrar(cls, *, cantidad_base: Decimal, **datos):
+        """Prepara el registro que MovimientoService guarda en la transacción."""
+        return cls(cantidad_base=cantidad_base.quantize(Decimal("0.0001")), **datos)
+
+    @property
+    def codigo(self) -> str:
+        prefijo = "ING" if self.tipo == "INGRESO" else "SAL"
+        return f"{prefijo}-{self.id_movimiento:06d}"
+
 
 class Ingreso(db.Model):
     __tablename__ = "ingreso"
+    __table_args__ = (Index("ix_ingreso_proveedor_factura", "id_proveedor", "nro_factura"),)
 
     # La clave se toma del movimiento al que pertenece el ingreso.
     id_movimiento: Mapped[int] = mapped_column(
@@ -81,6 +100,10 @@ class Ingreso(db.Model):
     )
     costo_unitario: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     nro_factura: Mapped[str | None] = mapped_column(String(20))
+    movimiento: Mapped[Movimiento] = relationship()
+
+    def calcular_costo_total(self) -> Decimal:
+        return self.movimiento.cantidad * self.costo_unitario
 
 
 class Salida(db.Model):
@@ -93,3 +116,8 @@ class Salida(db.Model):
         ForeignKey("frente_obra.id_frente", ondelete="RESTRICT")
     )
     motivo: Mapped[str | None] = mapped_column(String(150))
+    solicitante: Mapped[str] = mapped_column(String(100))
+    movimiento: Mapped[Movimiento] = relationship()
+
+    def validar_stock(self, cantidad_disponible: Decimal) -> bool:
+        return self.movimiento.cantidad_base <= cantidad_disponible

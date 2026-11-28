@@ -1,6 +1,6 @@
 # Ing_Software_VozStock
 
-VozStock es un sistema de control de inventario para almacenes de obra. El Sprint 2 incorpora un catálogo maestro de productos, proveedores, frentes de obra y conversiones de unidades.
+VozStock es un sistema de control de inventario para almacenes de obra. Incluye el catálogo maestro de productos, proveedores, frentes de obra y conversiones de unidades, además del registro manual de ingresos y salidas del Sprint 3.
 
 ## Requisitos
 
@@ -55,16 +55,41 @@ Abre VozStock y entra con el correo y la contraseña de administrador de tu `.en
 3. En **Productos**, registra un producto en el almacén principal. Prueba otro SKU con un nombre igual a `Cemento Sol 42.5 kg` y revisa la advertencia antes de confirmar. Busca por SKU o por categoría. El almacén se elige al registrar el producto.
 4. En **Conversiones**, elige `Cable THW 14 AWG` y escribe 2 rollos en la vista previa. El resultado debe ser 200 metros.
 
-`flask --app app db current` debe mostrar la revisión `0002 (head)`. Puedes ejecutar `flask --app app seed` dos veces para comprobar que el administrador, el almacén principal, las seis unidades básicas, los dos frentes, los tres proveedores y los dos productos de demostración se crean una sola vez.
+`flask --app app db current` debe mostrar la revisión `0003 (head)`. Si una base de la fase anterior tiene movimientos preexistentes, la migración requiere recuperar primero sus cantidades base y los solicitantes de las salidas. Puedes ejecutar `flask --app app seed` dos veces para comprobar que el administrador, el almacén principal, las seis unidades básicas, los dos frentes, los tres proveedores y los dos productos de demostración se crean una sola vez.
 
 Las pruebas rápidas se ejecutan con `python -m pytest` desde `backend/`. Para incluir las pruebas de integración, apunta la configuración a una base de PostgreSQL 18 dedicada a pruebas y aplica las migraciones. Luego ejecuta lo siguiente desde `backend/`.
 
 ```powershell
 $env:VOZSTOCK_TEST_POSTGRES = "1"
-python -m pytest --cov=app.services
+python -m pytest --cov=app.services --cov-fail-under=70
 ```
 
 Desde `frontend/`, ejecuta `npm run build` para comprobar la compilación.
+
+## Probar los movimientos
+
+Entra con una cuenta de administrador o almacenero. Para los ejemplos, usa **Cable THW 14 AWG** y **Almacén principal**. Cada rollo equivale a 100 metros.
+
+1. **MOV-01 · Ingreso.** Abre **Ingresos**, elige el producto y registra dos rollos con un proveedor y costo. Verifica que la confirmación muestre un código `ING-`, 200 metros en unidad base y un aumento de 200 metros en el stock.
+2. **MOV-02 · Datos contables.** Registra dos unidades a costo unitario `7.50`. Verifica que el costo total sea `15`. Repite el número de factura con el mismo proveedor y elige **Confirmar y registrar** si corresponde. El sistema calcula el costo promedio ponderado por unidad base en cada ingreso.
+3. **MOV-03 · Salida.** Abre **Salidas**, selecciona un frente activo y escribe el solicitante. Registra una cantidad dentro del stock disponible. Verifica el código `SAL-` y el saldo resultante.
+4. **MOV-04 · Bloqueo.** Intenta despachar más del stock disponible. El formulario mostrará cuánto queda en unidad base y su equivalente en la unidad que elegiste. La prueba `test_dos_salidas_simultaneas_solo_permiten_una` usa dos hilos contra PostgreSQL para verificar el bloqueo.
+
+La cantidad en unidad base se guarda con el movimiento. Debe poder representarse exactamente con los dos decimales del saldo. Cuando se pide el detalle, el stock resultante corresponde al momento del registro. El equivalente disponible para una salida se expresa con dos decimales sin redondear hacia arriba.
+
+## API de movimientos
+
+Los endpoints de esta tabla requieren el rol **Administrador** o **Almacenero**.
+
+| Método | Ruta | Datos |
+| --- | --- | --- |
+| POST | `/api/ingresos` | `id_material`, `id_almacen`, `id_unidad`, `cantidad`, `id_proveedor` y `costo_unitario`. Admite `nro_factura` y `confirmar`. |
+| POST | `/api/salidas` | `id_material`, `id_almacen`, `id_unidad`, `cantidad`, `id_frente` y `solicitante`. Admite `motivo`. |
+| GET | `/api/movimientos/<id>` | Detalle, código legible y stock resultante del movimiento. |
+| GET | `/api/materiales/<id>/stock?almacen=` | Stock disponible para el producto y almacén indicado. |
+| GET | `/api/materiales/<id>/unidades` | Unidad base y unidades con conversión configurada. |
+
+Los identificadores del cuerpo JSON son enteros. Puedes enviar las cantidades y costos como cadenas decimales. Si recibes `FACTURA_DUPLICADA`, repite el ingreso con `"confirmar": true` después de comprobar la factura. Ante `STOCK_INSUFICIENTE`, usa `stock_actual` y `stock_unidad_solicitada` para mostrar el saldo disponible.
 
 ## Arquitectura por capas
 

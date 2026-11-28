@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet } from 'react-router-dom'
-import { ADMIN, useAuth } from '../context/AuthContext.jsx'
+import { ADMIN, ALMACENERO, useAuth } from '../context/AuthContext.jsx'
 
 const ROLES = {
   ADMINISTRADOR: 'Administrador',
@@ -18,13 +18,20 @@ export function RutaPrivada({ roles }) {
 
 export function Layout() {
   const { usuario, cerrarSesion } = useAuth()
+  const operaInventario = [ADMIN, ALMACENERO].includes(usuario.rol)
 
   return (
     <>
       <header className="encabezado">
         <div className="contenedor barra">
           <NavLink className="marca" to="/productos">VozStock</NavLink>
-          <nav aria-label="Catálogo">
+          <nav aria-label="Menú principal">
+            {operaInventario && (
+              <>
+                <NavLink to="/ingresos/nuevo">Ingresos</NavLink>
+                <NavLink to="/salidas/nueva">Salidas</NavLink>
+              </>
+            )}
             <NavLink to="/productos">Productos</NavLink>
             <NavLink to="/proveedores">Proveedores</NavLink>
             <NavLink to="/frentes">Frentes de obra</NavLink>
