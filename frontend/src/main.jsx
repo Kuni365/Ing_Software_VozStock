@@ -1,13 +1,35 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+
+import { Layout, RutaPrivada } from './components/Layout.jsx'
+import { ADMIN, AuthProvider } from './context/AuthContext.jsx'
+import { ConversionesPage } from './pages/ConversionesPage.jsx'
+import { FrentesPage } from './pages/FrentesPage.jsx'
+import { LoginPage } from './pages/LoginPage.jsx'
+import { ProductosPage } from './pages/ProductosPage.jsx'
+import { ProveedoresPage } from './pages/ProveedoresPage.jsx'
+import './styles/app.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<main><h1>VozStock</h1></main>} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RutaPrivada />}>
+            <Route element={<Layout />}>
+              <Route path="/productos" element={<ProductosPage />} />
+              <Route path="/proveedores" element={<ProveedoresPage />} />
+              <Route path="/frentes" element={<FrentesPage />} />
+              <Route element={<RutaPrivada roles={[ADMIN]} />}>
+                <Route path="/conversiones" element={<ConversionesPage />} />
+              </Route>
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/productos" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 )

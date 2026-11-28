@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash
 
 from .extensions import db
 from .models import UnidadMedida, Usuario
+from .repositories.seed_repository import sembrar_catalogo
 from .schemas.seed import AdminInicialSchema
 
 
@@ -17,7 +18,7 @@ UNIDADES_BASICAS = ("unidad", "metro", "rollo", "caja", "bolsa", "kg")
 @click.command("seed")
 @with_appcontext
 def seed():
-    """Crea el administrador inicial y las unidades de medida básicas."""
+    """Crea el administrador inicial, las unidades básicas y el catálogo de demostración."""
     config = current_app.config
     try:
         admin = AdminInicialSchema().load(
@@ -51,11 +52,12 @@ def seed():
     )
     with db.session.begin():
         db.session.execute(usuario)
-        rol_inicial = db.session.scalar(
-            select(Usuario.rol).where(Usuario.correo == admin["correo"])
-        )
-        if rol_inicial != "ADMINISTRADOR":
+        administrador = db.session.execute(
+            select(Usuario.id_usuario, Usuario.rol).where(Usuario.correo == admin["correo"])
+        ).one()
+        if administrador.rol != "ADMINISTRADOR":
             raise click.ClickException("Ya existe un usuario con ese correo y otro rol.")
         db.session.execute(unidades)
+        sembrar_catalogo(administrador.id_usuario)
 
     click.echo("Datos iniciales listos.")

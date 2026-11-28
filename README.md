@@ -1,6 +1,6 @@
 # Ing_Software_VozStock
 
-VozStock es un sistema de control de inventario para almacenes de obra. Esta entrega prepara la infraestructura del Sprint 1 con PostgreSQL 18, Flask y una base de React con Vite.
+VozStock es un sistema de control de inventario para almacenes de obra. El Sprint 2 incorpora un catálogo maestro de productos, proveedores, frentes de obra y conversiones de unidades.
 
 ## Requisitos
 
@@ -16,7 +16,7 @@ Desde la raíz del repositorio, copia la configuración de ejemplo.
 Copy-Item .env.example .env
 ```
 
-En Linux o macOS, usa `cp .env.example .env`. Rellena `POSTGRES_PASSWORD` y `ADMIN_CONTRASENA` con contraseñas propias. Ajusta `ADMIN_NOMBRE` y `ADMIN_CORREO` para identificar al administrador inicial. Guarda las credenciales únicamente en tu `.env` local.
+En Linux o macOS, usa `cp .env.example .env`. Completa `POSTGRES_PASSWORD`, `ADMIN_CONTRASENA` y una `JWT_SECRET_KEY` aleatoria de al menos 32 caracteres en tu `.env` local. Ajusta `ADMIN_NOMBRE` y `ADMIN_CORREO` para identificar al administrador inicial. `MATERIAL_SIMILITUD_UMBRAL` vale `0.4` por defecto y acepta valores entre 0 y 1.
 
 Levanta PostgreSQL y espera a que acepte conexiones.
 
@@ -38,7 +38,7 @@ flask --app app run --debug
 
 En Linux o macOS, crea y activa el entorno con `python3.12 -m venv .venv` y `source .venv/bin/activate`. La API escucha en el puerto `5000`.
 
-En otra terminal, abre la raíz del repositorio y ejecuta los siguientes comandos.
+En otra terminal, abre la raíz del repositorio e inicia Vite.
 
 ```powershell
 cd frontend
@@ -46,37 +46,57 @@ npm install
 npm run dev
 ```
 
-Abre [VozStock en el navegador](http://localhost:5173/). Vite redirige las llamadas a `/api` al backend local.
+Abre VozStock y entra con el correo y la contraseña de administrador de tu `.env`. [Abrir VozStock](http://localhost:5173/)
 
-## Verificar la infraestructura
+## Probar el catálogo
 
-- Desde `backend/`, ejecuta `flask --app app db current`. Debe mostrar la revisión `0001 (head)`.
-- Ejecuta `flask --app app seed` dos veces. El comando puede repetirse y conserva los registros existentes.
-- Desde `backend/`, ejecuta `python -m pytest`.
-- Desde `frontend/`, ejecuta `npm run build`.
+1. En **Frentes de obra**, registra un frente, edítalo y desactívalo. Marca **Solo activos** y verifica el filtro.
+2. En **Proveedores**, busca `ferreteria`. Prueba un RUC con dígito verificador incorrecto y el RUC de un proveedor sembrado para ver los mensajes correspondientes.
+3. En **Productos**, registra un producto en el almacén principal. Prueba otro SKU con un nombre igual a `Cemento Sol 42.5 kg` y revisa la advertencia antes de confirmar. Busca por SKU o por categoría. El almacén se elige al registrar el producto.
+4. En **Conversiones**, elige `Cable THW 14 AWG` y escribe 2 rollos en la vista previa. El resultado debe ser 200 metros.
 
-El esquema inicial crea las 11 tablas de la versión 1. El seed crea un administrador con contraseña hasheada y registra las unidades unidad, metro, rollo, caja, bolsa y kg.
+`flask --app app db current` debe mostrar la revisión `0002 (head)`. Puedes ejecutar `flask --app app seed` dos veces para comprobar que el administrador, el almacén principal, las seis unidades básicas, los dos frentes, los tres proveedores y los dos productos de demostración se crean una sola vez.
+
+Las pruebas rápidas se ejecutan con `python -m pytest` desde `backend/`. Para incluir las pruebas de integración, apunta la configuración a una base de PostgreSQL 18 dedicada a pruebas y aplica las migraciones. Luego ejecuta lo siguiente desde `backend/`.
+
+```powershell
+$env:VOZSTOCK_TEST_POSTGRES = "1"
+python -m pytest --cov=app.services
+```
+
+Desde `frontend/`, ejecuta `npm run build` para comprobar la compilación.
 
 ## Arquitectura por capas
 
-- `backend/app/controllers/` recibe las peticiones y valida su formato antes de llamar a los servicios.
-- `backend/app/services/` centraliza las reglas de negocio.
-- `backend/app/repositories/` concentra el acceso a datos con SQLAlchemy.
+- `backend/app/controllers/` recibe peticiones, valida su formato y llama a los servicios.
+- `backend/app/services/` centraliza las reglas de negocio, incluida la conversión a la unidad base.
+- `backend/app/repositories/` realiza consultas y escrituras con SQLAlchemy.
 - `backend/app/models/` define el esquema relacional. `backend/migrations/` contiene su historial.
-- `backend/app/schemas/` valida las entradas. `backend/app/utils/` agrupa utilidades compartidas.
-- `frontend/src/` contiene las páginas y componentes y reserva directorios para el cliente de la API y el contexto de autenticación.
+- `backend/app/schemas/` valida entradas y serializa respuestas. `backend/app/utils/` agrupa utilidades compartidas.
+- `frontend/src/` contiene las páginas, el contexto de autenticación, un cliente de API y selectores reutilizables.
 
-El backend aplica las reglas de negocio y realiza todas las escrituras en PostgreSQL.
+El backend verifica los permisos, aplica las reglas de negocio y realiza todas las escrituras en PostgreSQL.
 
-## Endpoints previstos para el Sprint 1
+## API del catálogo
 
-| Método | Ruta | Historia |
+| Método | Ruta | Acceso |
 | --- | --- | --- |
-| POST | `/api/auth/login` | Inicio de sesión |
-| GET | `/api/auth/me` | Inicio de sesión |
-| POST | `/api/auth/recuperar` | Recuperación de contraseña |
-| POST | `/api/auth/restablecer` | Recuperación de contraseña |
-| GET, POST | `/api/usuarios` | Gestión de usuarios y roles |
-| PATCH | `/api/usuarios/<id>` | Gestión de usuarios y roles |
-| GET, POST | `/api/unidades` | Gestión de unidades de medida |
-| PUT, DELETE | `/api/unidades/<id>` | Gestión de unidades de medida |
+| POST | `/api/auth/login` | Público |
+| GET | `/api/auth/me` | Autenticado |
+| GET | `/api/frentes?activos=true` | Autenticado |
+| GET | `/api/proveedores?q=` | Autenticado |
+| GET | `/api/materiales?q=&categoria=` | Autenticado |
+| GET | `/api/unidades` y `/api/almacenes` | Autenticado |
+| GET | `/api/materiales/<id>/conversiones` | Autenticado |
+| GET | `/api/materiales/<id>/convertir?unidad=&cantidad=` | Autenticado |
+| POST | `/api/frentes` y `/api/proveedores` | Administrador |
+| PUT, DELETE | `/api/frentes/<id>` y `/api/proveedores/<id>` | Administrador |
+| PATCH | `/api/frentes/<id>/desactivar` | Administrador |
+| POST, PUT | `/api/materiales` | Administrador o almacenero |
+| PUT | `/api/materiales/<id>` | Administrador o almacenero |
+| POST | `/api/materiales/<id>/conversiones` | Administrador |
+| DELETE | `/api/materiales/<id>/conversiones/<id_conversion>` | Administrador |
+
+Para editar con `PUT` en una ruta de colección, envía el identificador en el JSON junto con los campos de edición. `DELETE /api/proveedores` y `DELETE /api/materiales/<id>/conversiones` también aceptan el identificador del registro que se va a eliminar en el JSON.
+
+Usa el identificador numérico de la unidad en `unidad`. La API devuelve `cantidad_base` como cadena decimal. Un conflicto `POSIBLE_DUPLICADO` devuelve `similares` con los SKU y nombres encontrados. Si el usuario confirma que el producto es distinto, repite el envío con `"confirmar": true`.
