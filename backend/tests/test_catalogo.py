@@ -109,10 +109,10 @@ def test_alta_edicion_desactivacion_y_restriccion_de_frente(app, admin):
     assert edicion.json["nombre"] == nuevo_nombre
 
     with app.app_context():
-        movimiento = Movimiento(tipo="SALIDA", cantidad=1, unidad="unidad")
+        movimiento = Movimiento(tipo="SALIDA", cantidad=1, cantidad_base=1, unidad="unidad")
         db.session.add(movimiento)
         db.session.flush()
-        db.session.add(Salida(id_movimiento=movimiento.id_movimiento, id_frente=identificador))
+        db.session.add(Salida(id_movimiento=movimiento.id_movimiento, id_frente=identificador, solicitante="QA"))
         db.session.commit()
 
     bloqueo = cliente.delete(url, headers=admin)
@@ -157,7 +157,7 @@ def test_busqueda_ruc_duplicado_y_proveedor_con_ingresos(app, admin):
     assert edicion.status_code == 200
 
     with app.app_context():
-        movimiento = Movimiento(tipo="INGRESO", cantidad=1, unidad="unidad")
+        movimiento = Movimiento(tipo="INGRESO", cantidad=1, cantidad_base=1, unidad="unidad")
         db.session.add(movimiento)
         db.session.flush()
         db.session.add(Ingreso(
