@@ -40,7 +40,7 @@ def listar_proveedores(q):
     return db.session.scalars(consulta).all()
 
 
-def listar_materiales(q, categoria):
+def consulta_materiales(q, categoria):
     consulta = select(Material).order_by(Material.nombre, Material.id_material)
     if q:
         termino = normalizado(literal(q))
@@ -50,7 +50,11 @@ def listar_materiales(q, categoria):
         ))
     if categoria:
         consulta = consulta.where(normalizado(Material.categoria) == normalizado(literal(categoria)))
-    return db.session.scalars(consulta).all()
+    return consulta
+
+
+def listar_materiales(q, categoria):
+    return db.session.scalars(consulta_materiales(q, categoria)).all()
 
 
 def bloquear_materiales():

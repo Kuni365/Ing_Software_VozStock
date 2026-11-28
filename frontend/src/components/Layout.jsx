@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet } from 'react-router-dom'
-import { ADMIN, ALMACENERO, useAuth } from '../context/AuthContext.jsx'
+import { ADMIN, ALMACENERO, GERENCIA, INGENIERO, useAuth } from '../context/AuthContext.jsx'
 
 const ROLES = {
   ADMINISTRADOR: 'Administrador',
@@ -32,6 +32,13 @@ export function Layout() {
                 <NavLink to="/salidas/nueva">Salidas</NavLink>
               </>
             )}
+            {[ADMIN, INGENIERO].includes(usuario.rol) && (
+              <>
+                <NavLink to="/inventario">Inventario</NavLink>
+                <NavLink to="/kardex">Kardex</NavLink>
+              </>
+            )}
+            {[ADMIN, GERENCIA].includes(usuario.rol) && <NavLink to="/valorizacion">Dashboard</NavLink>}
             <NavLink to="/productos">Productos</NavLink>
             <NavLink to="/proveedores">Proveedores</NavLink>
             <NavLink to="/frentes">Frentes de obra</NavLink>

@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.pruebas.example
 .venv/
 __pycache__/
 *.py[cod]
@@ -10,3 +11,5 @@ __pycache__/
 htmlcov/
 node_modules/
 dist/
+test-results/
+playwright-report/

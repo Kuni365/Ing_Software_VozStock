@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Define POSTGRES_DB en .env.pruebas}
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env.pruebas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.pruebas}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: vozstock-api:1.0.0
+    build: ./backend
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Define POSTGRES_DB en .env.pruebas}
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env.pruebas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.pruebas}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY en .env.pruebas}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      MATERIAL_SIMILITUD_UMBRAL: ${MATERIAL_SIMILITUD_UMBRAL:-0.4}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administrador de pruebas}
+      ADMIN_CORREO: ${ADMIN_CORREO:-admin@example.test}
+      ADMIN_CONTRASENA: ${ADMIN_CONTRASENA:-}
+      DEMO_CONTRASENA: ${DEMO_CONTRASENA:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 5000), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    image: vozstock-web:1.0.0
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${VOZSTOCK_WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

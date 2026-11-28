@@ -1,6 +1,6 @@
 # Ing_Software_VozStock
 
-VozStock es un sistema de control de inventario para almacenes de obra. Incluye el catálogo maestro de productos, proveedores, frentes de obra y conversiones de unidades, además del registro manual de ingresos y salidas del Sprint 3.
+VozStock es un sistema de control de inventario para almacenes de obra. Incluye el catálogo maestro de productos, proveedores, frentes de obra y conversiones de unidades, además de movimientos manuales, reportes y valorización del Release 01.
 
 ## Requisitos
 
@@ -55,7 +55,7 @@ Abre VozStock y entra con el correo y la contraseña de administrador de tu `.en
 3. En **Productos**, registra un producto en el almacén principal. Prueba otro SKU con un nombre igual a `Cemento Sol 42.5 kg` y revisa la advertencia antes de confirmar. Busca por SKU o por categoría. El almacén se elige al registrar el producto.
 4. En **Conversiones**, elige `Cable THW 14 AWG` y escribe 2 rollos en la vista previa. El resultado debe ser 200 metros.
 
-`flask --app app db current` debe mostrar la revisión `0003 (head)`. Si una base de la fase anterior tiene movimientos preexistentes, la migración requiere recuperar primero sus cantidades base y los solicitantes de las salidas. Puedes ejecutar `flask --app app seed` dos veces para comprobar que el administrador, el almacén principal, las seis unidades básicas, los dos frentes, los tres proveedores y los dos productos de demostración se crean una sola vez.
+`flask --app app db current` debe mostrar la revisión `0004 (head)`. Si actualizas una base anterior a `0003` que ya contiene movimientos, esa revisión requiere recuperar primero las cantidades base y los solicitantes de las salidas. Puedes ejecutar `flask --app app seed` dos veces para comprobar que el administrador, el almacén principal, las seis unidades básicas, los dos frentes, los tres proveedores y los dos productos de demostración se crean una sola vez.
 
 Las pruebas rápidas se ejecutan con `python -m pytest` desde `backend/`. Para incluir las pruebas de integración, apunta la configuración a una base de PostgreSQL 18 dedicada a pruebas y aplica las migraciones. Luego ejecuta lo siguiente desde `backend/`.
 
@@ -90,6 +90,70 @@ Los endpoints de esta tabla requieren el rol **Administrador** o **Almacenero**.
 | GET | `/api/materiales/<id>/unidades` | Unidad base y unidades con conversión configurada. |
 
 Los identificadores del cuerpo JSON son enteros. Puedes enviar las cantidades y costos como cadenas decimales. Si recibes `FACTURA_DUPLICADA`, repite el ingreso con `"confirmar": true` después de comprobar la factura. Ante `STOCK_INSUFICIENTE`, usa `stock_actual` y `stock_unidad_solicitada` para mostrar el saldo disponible.
+
+## Reportes y valorización
+
+| Método | Ruta | Roles |
+| --- | --- | --- |
+| GET | `/api/reportes/inventario?q=&categoria=&stock_bajo=` | Ingeniero residente, administrador |
+| GET | `/api/reportes/kardex/<id_material>?almacen=&desde=&hasta=` | Ingeniero residente, administrador |
+| GET | `/api/reportes/kardex/<id_material>/excel?almacen=&desde=&hasta=` | Ingeniero residente, administrador |
+| GET | `/api/reportes/valorizacion?categoria=` | Gerencia, administrador |
+
+Las fechas se reciben en formato `AAAA-MM-DD` e incluyen ambos días según la hora de Lima. El Kardex usa cantidades en unidad base y excluye movimientos anulados. Para la valorización, un costo sin registrar aporta cero. Al filtrar una categoría, su participación sigue referida al total general.
+
+- **DASH-02.** Como ingeniero o administrador, abre **Inventario**, busca un SKU y marca **Solo stock bajo**. Usa **Actualizar** o espera 30 segundos para refrescar.
+- **DASH-01.** Desde **Kardex**, elige un producto, almacén y periodo. Comprueba el saldo inicial y descarga el Excel con los mismos filtros.
+- **DASH-03.** Como gerencia o administrador, abre **Dashboard** y filtra una categoría para ver su valor en soles y su participación.
+
+## Entorno de pruebas con Compose
+
+Copia `.env.pruebas.example` a `.env.pruebas` y asigna valores propios a `POSTGRES_PASSWORD`, `JWT_SECRET_KEY`, `ADMIN_CONTRASENA` y `DEMO_CONTRASENA`. En este entorno, nginx sirve la web y reenvía `/api` a Gunicorn. La API aplica las migraciones durante el arranque.
+
+```powershell
+docker compose -p vozstock-release --env-file .env.pruebas -f compose.pruebas.yaml up -d --build --wait
+docker compose -p vozstock-release --env-file .env.pruebas -f compose.pruebas.yaml exec api flask --app app seed-demo
+```
+
+Abre la web en el puerto configurado. El comando crea 20 productos, 320 ingresos y salidas en total durante ocho semanas, y estas tres cuentas. Las tres usan la contraseña `DEMO_CONTRASENA`. [Entorno de pruebas en el puerto 8080](http://127.0.0.1:8080/)
+
+| Rol | Correo |
+| --- | --- |
+| Almacenero | `almacenero.demo@vozstock.test` |
+| Ingeniero residente | `ingeniero.demo@vozstock.test` |
+| Gerencia | `gerencia.demo@vozstock.test` |
+
+Para ejecutar Playwright contra el Compose de pruebas, instala Chromium desde `frontend/`. El comando de Node lee las credenciales de la configuración de pruebas. Si cambiaste el puerto, exporta `PLAYWRIGHT_BASE_URL` con la URL correspondiente.
+
+```powershell
+cd frontend
+npm ci
+npx playwright install chromium
+node --env-file=../.env.pruebas ./node_modules/@playwright/test/cli.js test
+```
+
+## Rendimiento del Release 01
+
+Para repetir la medición, usa `.env.pruebas` con el servicio de base de datos del Compose de desarrollo y un proyecto separado. `POSTGRES_PORT` define el puerto publicado para esta prueba. Ejecuta los comandos de Flask y pytest desde `backend/`, con las dependencias de desarrollo instaladas.
+
+```powershell
+docker compose -p vozstock-benchmark --env-file .env.pruebas -f compose.yaml up -d --wait
+cd backend
+python -m dotenv -f ../.env.pruebas run -- flask --app app db upgrade
+python -m dotenv -f ../.env.pruebas run -- flask --app app seed-demo --movimientos 5000
+$env:VOZSTOCK_TEST_RENDIMIENTO = "1"
+python -m dotenv -f ../.env.pruebas run -- python -m pytest -q -s tests/test_rendimiento_reportes.py
+```
+
+Medición local con PostgreSQL 18, Python 3.12 y Docker Desktop configurado con 8 CPU y 3,45 GiB de RAM. El cliente de Flask midió cinco solicitudes por reporte, incluida la consulta y la serialización. La base tenía 5 000 movimientos de demostración, con 250 en el Kardex del producto medido.
+
+| Reporte | Tiempo máximo | Límite |
+| --- | --- | --- |
+| Kardex | 34,7 ms | 3 s |
+| Inventario | 17,8 ms | 3 s |
+| Valorización | 33,8 ms | 3 s |
+
+Consulta el [manual de usuario](MANUAL_USUARIO.md) y las [notas de la versión](RELEASE_NOTES.md).
 
 ## Arquitectura por capas
 

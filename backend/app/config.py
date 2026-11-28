@@ -36,4 +36,5 @@ def load_config():
         "ADMIN_NOMBRE": os.getenv("ADMIN_NOMBRE", ""),
         "ADMIN_CORREO": os.getenv("ADMIN_CORREO", ""),
         "ADMIN_CONTRASENA": os.getenv("ADMIN_CONTRASENA", ""),
+        "DEMO_CONTRASENA": os.getenv("DEMO_CONTRASENA", ""),
     }

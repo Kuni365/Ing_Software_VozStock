@@ -15,9 +15,17 @@ class Almacen(db.Model):
     nombre: Mapped[str] = mapped_column(String(100))
 
 
+    def consultar_stock(self, existencias) -> Decimal:
+        stock = existencias.get(self.id_almacen)
+        return stock.cantidad if stock is not None else Decimal(0)
+
+
 class Stock(db.Model):
     __tablename__ = "stock"
-    __table_args__ = (CheckConstraint("cantidad >= 0", name="ck_stock_cantidad"),)
+    __table_args__ = (
+        CheckConstraint("cantidad >= 0", name="ck_stock_cantidad"),
+        Index("ix_stock_almacen", "id_almacen"),
+    )
 
     id_material: Mapped[int] = mapped_column(
         ForeignKey("material.id_material", ondelete="RESTRICT"), primary_key=True
@@ -34,6 +42,9 @@ class Stock(db.Model):
 
     def disminuir(self, cantidad: Decimal):
         self.cantidad -= cantidad
+
+    def calcular_valor(self) -> Decimal:
+        return self.cantidad * (self.costo_unitario or Decimal(0))
 
 
 class Proveedor(db.Model):
@@ -57,6 +68,8 @@ class Movimiento(db.Model):
     __table_args__ = (
         CheckConstraint("tipo IN ('INGRESO', 'SALIDA')", name="ck_movimiento_tipo"),
         CheckConstraint("cantidad > 0", name="ck_movimiento_cantidad"),
+        Index("ix_movimiento_material_fecha", "id_material", "fecha_hora"),
+        Index("ix_movimiento_almacen", "id_almacen"),
     )
 
     id_movimiento: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
